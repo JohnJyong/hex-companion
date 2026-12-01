@@ -68,7 +68,7 @@ function createLocalOcr({ langPath = unpack(path.join(__dirname, '../app/data/oc
       pending.delete(message.id); clearTimeout(request.timer); request.resolve(message.result);
     });
     instance.on('error', error => { if (worker === instance) closeWorker(instance, new Error(`本地 OCR 线程异常：${error.message}`)); });
-    instance.on('exit', () => { if (worker === instance) closeWorker(instance, new Error('本地 OCR 线程意外退出，请重新开启识别')); });
+    instance.on('exit', () => { if (worker === instance) closeWorker(instance, new Error('本地 OCR 线程意外退出')); });
     return instance;
   }
 
@@ -78,7 +78,7 @@ function createLocalOcr({ langPath = unpack(path.join(__dirname, '../app/data/oc
     return new Promise((resolve, reject) => {
       const id = ++nextId;
       const label = action === 'initialize' ? '初始化本地 OCR' : '本地 OCR';
-      const timer = setTimeout(() => closeWorker(instance, new Error(`${label}超时，请停止后重新启动识别`)), timeoutMs);
+      const timer = setTimeout(() => closeWorker(instance, new Error(`${label}响应超时`)), timeoutMs);
       pending.set(id, { worker: instance, resolve, reject, timer });
       try { instance.postMessage({ id, action, ...fields }); }
       catch (error) { closeWorker(instance, error); }

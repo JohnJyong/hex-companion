@@ -39,18 +39,18 @@ function clock() {
 // the user's screenshot; simulated OCR durations below are scheduler fixtures.
 function recognized(shot, titleHeight = 40) {
   const titles = shot.panel === 'none' ? [] : shot.panel === 'fuzzy'
-    ? ['升级: 无尽之丸', '轻拍背部', '捐赠'] : shot.panel === 'reroll' ? reroll : exact;
+    ? ['升级: 无尽之丸', '轻拍背部', '捐赠'] : shot.panel === 'reroll' ? shot.nextTitles || reroll : exact;
   return { width: shot.sourceWidth, height: shot.sourceHeight, windowId: shot.windowId,
     bounds: shot.bounds, fingerprint: shot.fingerprint, capturedAt: shot.capturedAt,
     text: titles.join('\n'), lines: titles.map((text, i) => ({ text,
-      x: [228, 1022, 1801][i], y: 512, width: [286, 164, 79][i], height: i === 0 ? titleHeight : 40 })) };
+      x: [228, 1022, 1801][i], y: shot.titleY, width: [286, 164, 79][i], height: i === 0 ? titleHeight : 40 })) };
 }
 
 function harness(options = {}) {
   const time = clock(), captures = [], events = [], overlays = [], records = [], notices = [];
   let state = { ...emptySession(), championId: 'Ashe', ...options.state };
   let panel = options.panel || 'exact', revision = 1, foreground = true, key = null;
-  let width = 2189, height = 1123, emptyResizeReply = false;
+  let width = options.width ?? 2189, height = options.height ?? 1123, emptyResizeReply = false;
   let receive, record, activeOcr = 0, maxActiveOcr = 0, ocrCount = 0;
   const capture = {
     listWindows: async () => [{ id: '123', title: 'League of Legends' }],
@@ -58,11 +58,17 @@ function harness(options = {}) {
     async captureWindow(windowId, settings) {
       const fingerprint = `${revision}:${width}x${height}:${JSON.stringify(settings.roi)}`;
       const unchanged = emptyResizeReply || (settings.skipUnchanged && settings.previousFingerprint === fingerprint);
+      const titleY = panel === 'reroll' ? options.nextTitleY ?? 512 : 512;
+      const inCrop = titleY >= settings.roi.y * height && titleY + 40 <= (settings.roi.y + settings.roi.height) * height;
       const shot = { imageBase64: unchanged ? undefined : 'test-png', width, height,
         sourceWidth: width, sourceHeight: height, windowId, foreground, fingerprint: emptyResizeReply ? settings.previousFingerprint : fingerprint,
-        unchanged, capturedAt: new Date(time.now()).toISOString(), bounds: { x: 0, y: 0, width, height }, panel, roi: settings.roi };
+        unchanged, capturedAt: new Date(time.now()).toISOString(), bounds: { x: 0, y: 0, width, height },
+        panel:inCrop ? panel : 'none', titleY, nextTitles:options.nextTitles, roi:settings.roi };
       emptyResizeReply = false;
-      captures.push({ at: time.now(), settings, shot }); return shot;
+      captures.push({ at: time.now(), settings, shot });
+      const error = options.captureFailure?.(shot);
+      if (error) throw error;
+      return shot;
     },
   };
   const hotkeys = { capabilities: async () => ({ available: true }), stop: async () => {},
@@ -72,7 +78,11 @@ function harness(options = {}) {
       assert.ok(shot.imageBase64, 'metadata-only native reply must never enter OCR');
       const call = ++ocrCount; activeOcr++; maxActiveOcr = Math.max(maxActiveOcr, activeOcr);
       const duration = shot.roi.height === 1 ? options.fullMs ?? 20 : options.bandMs ?? 20;
-      return new Promise(resolve => time.setTimer(() => { activeOcr--; resolve(recognized(shot, options.heightFor?.(call) ?? 40)); }, duration));
+      return new Promise((resolve,reject) => time.setTimer(() => {
+        activeOcr--;
+        const error = options.ocrFailure?.(shot);
+        if (error) reject(error); else resolve(recognized(shot, options.heightFor?.(call) ?? 40));
+      }, duration));
     },
   };
   const runtime = createLiveRuntime({ capture, hotkeys, ocr, readGame: async () => null,
@@ -88,7 +98,7 @@ function harness(options = {}) {
       updateOverlay: payload => {
         overlays.push({ at: time.now(), payload: structuredClone(payload) });
         // Electron's renderer acknowledgement arrives after captureTick finally.
-        time.setTimer(() => runtime.acceptLayout(payload), options.ackMs ?? 20);
+        if (!options.dropAck?.(payload)) time.setTimer(() => runtime.acceptLayout(payload), options.ackMs ?? 20);
       },
     },
   });
@@ -224,4 +234,64 @@ test('40/65 pixel OCR box jitter expands a title band once, retains it, and then
   assert.equal(h.maxActiveOcr, 1);
   const region = titleRegion({ width: 2560, height: 1440, boxes: [500, 1200, 2000].map(x => ({ x, y: 820, width: 60, height: 40 })) });
   assert.equal(region.x, 0); assert.equal(region.width, 1, 'long rerolled names cannot fall outside a previous short-name horizontal crop');
+});
+
+const silverTitles = ['俯冲轰炸','急救用具','海洋龙魂'];
+const unreadableBand = shot => shot.roi.height < 1 && shot.panel === 'none';
+for (const [failure, faults] of Object.entries({
+  'empty GDI strip':{captureFailure:shot=>unreadableBand(shot) && Object.assign(new Error('空白截图'),{code:'FRAME_EMPTY',transient:true})},
+  'OCR error':{ocrFailure:shot=>unreadableBand(shot) && new Error('本地 OCR 超时')},
+  'missing renderer verdict':{dropAck:p=>p.evidenceId && !p.roiHint && !p.actionable},
+})) {
+  test(`a foreground second round at a new position recovers from ${failure} without restarting`, async t => {
+    const h = harness({width:2560,height:1440,nextTitleY:850,nextTitles:silverTitles,...faults});
+    t.after(h.stop); await h.start(); await h.time.advance(190);
+    assert.ok(h.controller.snapshot().actionable);
+    h.press(0); await h.time.advance(20);
+    assert.deepEqual(h.state.selected,['ARAM_Firebrand']);
+    h.setPanel('none'); await h.time.advance(300);
+    h.press(1); await h.time.advance(50);
+    assert.deepEqual(h.records,[0], 'old recommendations must not be recorded while reacquiring');
+    const marker = h.captures.length;
+    h.setPanel('reroll'); await h.time.advance(2700);
+    assert.ok(h.captures.slice(marker).some(c=>c.settings.roi.height === 1), 'search must leave the previous title band');
+    assert.deepEqual(h.overlays.at(-1).payload.cards.map(c=>c.name),silverTitles);
+    assert.ok(h.controller.snapshot().actionable);
+    assert.equal(h.state.tier,'silver');
+    assert.deepEqual(h.state.selected,['ARAM_Firebrand']);
+    assert.equal(h.maxActiveOcr,1);
+  });
+}
+
+test('a slow wide OCR between rounds yields to the learned band when the next menu appears', async t => {
+  const h = harness({fullMs:2400,bandMs:30,nextTitles:silverTitles});
+  t.after(h.stop); await h.start(); await h.time.advance(2800);
+  assert.ok(h.controller.snapshot().actionable);
+  h.press(0); await h.time.advance(60);
+  h.setPanel('none');
+  while (h.captures.at(-1).shot.panel !== 'none' || h.captures.at(-1).settings.roi.height !== 1) {
+    assert.ok(h.time.now()<14500,'idle discovery must perform a wide search');
+    await h.time.advance(50);
+  }
+  const wide = h.captures.length-1;
+  // The wide screenshot was taken before the new cards appeared.
+  h.setPanel('reroll'); await h.time.advance(2700);
+  assert.ok(h.captures[wide+1].settings.roi.height<1,'a slow full-client OCR must not starve the quick band scans');
+  assert.deepEqual(h.overlays.at(-1).payload.cards.map(c=>c.name),silverTitles);
+  assert.ok(h.controller.snapshot().actionable);
+  assert.deepEqual(h.state.selected,['ARAM_Firebrand']);
+});
+
+test('a slow renderer can confirm and record two foreground rounds without racing the next OCR', async t => {
+  const h = harness({ackMs:360,width:2560,height:1440,nextTitles:silverTitles,nextTitleY:850});
+  t.after(h.stop); await h.start(); await h.time.advance(1200);
+  assert.ok(h.controller.snapshot().actionable);
+  h.press(0); await h.time.advance(60);
+  assert.deepEqual(h.state.selected,['ARAM_Firebrand'],'a fresh verdict should unlock the chosen first card');
+  h.setPanel('none'); await h.time.advance(800);
+  h.setPanel('reroll'); await h.time.advance(3600);
+  assert.deepEqual(h.overlays.at(-1).payload.cards.map(c=>c.name),silverTitles);
+  h.press(2); await h.time.advance(60);
+  assert.deepEqual(h.state.selected.map(id=>db.augmentMap.get(id).name),[exact[0],silverTitles[2]]);
+  assert.equal(h.maxActiveOcr,1);
 });

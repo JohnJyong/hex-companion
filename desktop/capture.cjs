@@ -101,9 +101,9 @@ function createCaptureService(options = {}) {
         if (!line) continue;
         let message;
         try { message = JSON.parse(line); }
-        catch { killWorker(captureError('HELPER_PROTOCOL', '本地截图程序返回了无效响应，请重新开启识别')); return; }
+        catch { killWorker(captureError('HELPER_PROTOCOL', '本地截图程序返回了无效响应')); return; }
         if (!message || typeof message !== 'object' || Array.isArray(message)) {
-          killWorker(captureError('HELPER_PROTOCOL', '本地截图程序返回了无效响应，请重新开启识别')); return;
+          killWorker(captureError('HELPER_PROTOCOL', '本地截图程序返回了无效响应')); return;
         }
         if (!pending || message.id !== pending.id) continue;
         const current = pending;

@@ -29,7 +29,13 @@ function createDiscoveryScan() {
     return titleBand;
   }
 
-  return { reset, learn, search, endSearch };
+  function wideFinished(now) {
+    // On a busy PC a single wide OCR can take longer than the scan interval.
+    // Leave time for band scans after it returns, including after a timeout.
+    if (lastWideScan !== null) lastWideScan = now;
+  }
+
+  return { reset, learn, search, endSearch, wideFinished };
 }
 
 module.exports = { createDiscoveryScan };

@@ -44,6 +44,7 @@ function harness(overrides = {}) {
   const capture = {
     listWindows: overrides.listWindows || (async () => [{ id: '123', title: 'League of Legends' }]),
     capabilities: async () => ({ available: true }),
+    inspectWindow: overrides.inspectWindow || (async () => ({valid:true,foreground:true,bounds:layout().bounds})),
     captureWindow(id, settings) { calls.captures.push({ id, settings, at: time.now() }); return overrides.capture?.(id, settings, calls.captures.length) ?? Promise.resolve(shot()); },
     async stop() { calls.stopped.capture++; },
   };
@@ -93,6 +94,19 @@ test('tracking ROI follows full-client title coordinates at any vertical positio
   await h.time.advance(40);
   assert.ok(h.calls.captures[0].settings.roi.y > .7, 'must not revert to a fixed middle-of-screen crop');
   assert.equal(h.calls.captures[0].settings.skipUnchanged, false, 'a preview still requires a genuinely new OCR read');
+});
+
+test('small titles get a capturable band within the configured region at either edge', () => {
+  const limit={x:.1,y:.25,width:.8,height:.5};
+  for(const y of [360,700,1071]){
+    const frame=layout(y);
+    frame.boxes.forEach(box=>{box.height=9;});
+    const band=titleRegion(frame,limit);
+    assert.ok(Math.floor(band.height*frame.height)>=30);
+    assert.ok(band.y>=limit.y && band.y+band.height<=limit.y+limit.height);
+    assert.ok(band.y*frame.height<=y && (band.y+band.height)*frame.height>=y+9);
+  }
+  assert.equal(titleRegion(layout(1200),limit),null);
 });
 
 test('only confirmed titles may use unchanged-frame heartbeats, which contain no PNG', async t => {
@@ -149,6 +163,23 @@ test('hotkey worker errors hide the UI and prevent pending OCR from publishing',
   assert.equal(h.visibility.at(-1).visible, false);
   assert.ok(h.frames.some(event => event.component === 'hotkeys'));
   assert.ok(!h.frames.some(event => event.frame?.text === 'unsafe after key error'));
+});
+
+test('new independently foreground-checked screenshots recover during a hotkey helper outage', async t => {
+  let front=true, inspections=0;
+  const h=harness({
+    keys:(_id,n)=>n===1 ? Promise.resolve({foreground:true,pressed:[]}) : Promise.reject(new Error('pipe closed')),
+    inspectWindow:async()=>{inspections++;return {valid:true,foreground:front,bounds:layout().bounds};},
+  });
+  t.after(()=>h.runtime.stop()); await h.start(); await h.time.advance(1200);
+  assert.ok(inspections>=2);
+  assert.ok(h.frames.some(e=>e.evidenceId && e.timestamp>10550),'capture continues between hotkey retries');
+  assert.equal(h.visibility.at(-1).visible,true);
+  const before=h.frames.filter(e=>e.evidenceId).length;
+  front=false; await h.time.advance(300);
+  assert.equal(h.frames.filter(e=>e.evidenceId).length,before,'a screenshot must not publish if the game left the foreground during OCR');
+  assert.equal(h.visibility.at(-1).visible,false);
+  assert.deepEqual(h.records,[]);
 });
 
 test('stop and restart discard every old game, OCR and hotkey completion', async t => {

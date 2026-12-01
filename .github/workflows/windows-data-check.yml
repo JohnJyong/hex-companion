@@ -1,4 +1,4 @@
-name: Verify Windows data updates
+name: Verify Windows desktop
 on:
   workflow_dispatch:
 permissions:
@@ -17,8 +17,10 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: node --test tests/data-updates.test.mjs
+      - run: node --test tests/data-updates.test.mjs tests/capture-native.test.mjs tests/live-runtime.test.mjs tests/runtime-fast-path.test.mjs
       - run: npm run package:win
+      - name: Recognize two rounds in one foreground window with the packaged EXE
+        run: npm run test:rounds:win
       - name: Upgrade the packaged EXE and relaunch it offline
         env:
           GH_TOKEN: ${{ github.token }}

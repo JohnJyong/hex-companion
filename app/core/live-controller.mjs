@@ -198,6 +198,10 @@ export function createLiveController({ desktop, db, getState, commit, onChange =
         refresh(); return;
       }
       if (!foreground) return;
+      if (event?.type === 'search-reset') {
+        clearEvidence(); view.error = null; view.errorCode = null;
+        view.status = '正在重新定位本轮三选一'; refresh(); return;
+      }
       if (event?.panelVisible === false || frame?.panelVisible === false || event?.type === 'panel-gone') {
         clearEvidence(); view.error = null; view.status = '三选一面板已关闭，等待下一轮'; refresh(); return;
       }

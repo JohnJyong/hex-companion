@@ -27,6 +27,8 @@ npm start
 
 2. **识别**　进入对局，在助手的「实时识别」中刷新窗口，选择游戏窗口并开启识别，然后切回游戏。建议使用无边框或窗口模式。独占全屏可能截到黑屏，切出或最小化游戏时识别暂停。游戏画面仅在本机内存中处理。
 
+   0.7.1 修复了游戏一直在前台、下一轮选卡却没有评分的问题。整局可保持识别开启。上轮标题位置连续两次读不到有效结果后，助手会回到你设置的识别区域寻找新卡，并保留本局已记录的海克斯。这个修复随 Windows 客户端提供。
+
 3. **选卡**　等三张卡出现评分后，先按 `Ctrl+Alt+1`、`Ctrl+Alt+2` 或 `Ctrl+Alt+3` 记录左、中、右选项，再在游戏中点选。记录会进入下一轮的联动评分。例如已有「火上浇油」时，遇到「易损」会提示两者的灼烧暴击联动。若已点掉卡片，可在主窗口「已选海克斯」补录或更正。
 
    ![亚索的三选一浮层。「捐赠」标为首选，样本胜率 60.2%。「轻拍背部」缺少该英雄的样本，显示 53/100 的机制适配分。](docs/images/augment-selection.png)
@@ -70,6 +72,7 @@ npm run package:win
 | --- | --- |
 | 推荐、数据、识别逻辑与对局状态 | `npm test`（需要 Python 3，Windows 命令为 `python`） |
 | 工作台与模拟对局流程 | `npm run test:desktop`、`npm run test:live` |
+| Windows 前台连续两轮选卡、空图恢复与评分浮层 | 在 Windows 上运行 `npm run package:win` 后运行 `npm run test:rounds:win`。测试窗口连续显示两组三选一标题，使用包内截图和中文 OCR。 |
 | 离线中文 OCR、选卡及选人浮层 | `npm run test:ocr`、`npm run test:overlay`、`npm run test:select` |
 | 从公开数据源升级、保留对局、断网重启 | `npm run test:data:online`（需联网，公开版本须比内置数据新）。可在 [Windows 验证任务](https://github.com/JohnJyong/hex-companion/actions/workflows/windows-data-check.yml)中运行打包后的 EXE。 |
 | 验证 Windows 包内资源 | 先运行 `npm run test:ocr` 和 `npm run package:win`，再运行 `node tests/packaged.e2e.mjs` |

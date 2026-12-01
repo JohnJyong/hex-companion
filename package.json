@@ -1,7 +1,7 @@
 {
   "name": "hex-companion",
   "productName": "海克斯参谋",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Windows 海克斯大乱斗实时识别与决策助手",
   "private": true,
   "license": "MIT",
@@ -18,6 +18,7 @@
     "package:win": "node scripts/package.mjs win32 x64",
     "test:ocr": "node tests/ocr.e2e.mjs",
     "test:live": "node tests/live-desktop.e2e.mjs",
+    "test:rounds:win": "node tests/round-recovery.e2e.mjs",
     "test:select": "node tests/champ-select.e2e.mjs",
     "test:overlay": "node tests/overlay.e2e.mjs"
   },
