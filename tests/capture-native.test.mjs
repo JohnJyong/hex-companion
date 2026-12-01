@@ -59,6 +59,19 @@ if ($errors.Count -ne 0) { throw ($errors | Out-String) }
   assert.match(stdout, /helper syntax passed/);
 });
 
+test('Windows capture errors preserve their code and native window state across the helper pipe', {skip: process.platform !== 'win32', timeout:30000}, async t => {
+  const capture = createCaptureService();
+  t.after(() => capture.stop());
+  const windowId = '9223372036854775807';
+  await assert.rejects(capture.captureWindow(windowId), error => {
+    assert.equal(error.code, 'WINDOW_CLOSED');
+    assert.equal(error.category, 'invalid-window');
+    assert.equal(error.windowState?.windowId, windowId);
+    assert.equal(error.windowState?.valid, false);
+    return true;
+  });
+});
+
 test('actual PowerShell writer streams large base64 through the production JSONL client', { skip: missingShell, timeout: 60000 }, async t => {
   const file = await fixture(t, `$ErrorActionPreference='Stop'
 [Console]::InputEncoding = New-Object System.Text.UTF8Encoding($false)

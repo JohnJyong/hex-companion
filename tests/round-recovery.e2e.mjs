@@ -69,6 +69,7 @@ try {
   await click('[data-action="live-start"]');
   await waitForRound(['ARAM_Firebrand','CriticalRhythm','ARAM_Marksmage']);
   await waitFor(() => window.roundEvents.some(e => e.roi === 'tracking' && e.type === 'heartbeat'));
+  console.log('First round confirmed and tracking its title band.');
   await go('desk');
   await click('[data-action="choose"][data-id="ARAM_Firebrand"]');
   await go('live');
@@ -77,6 +78,7 @@ try {
     const i = window.roundEvents.findIndex(e => e.roi === 'tracking' && e.error === 'FRAME_EMPTY');
     return i >= 0 && window.roundEvents.slice(i + 1).some(e => e.type === 'search-reset');
   });
+  console.log('The old title band returned FRAME_EMPTY and the search widened.');
   await writeFile(phaseFile, 'second');
   await waitForRound(['ARAM_Homeguard','ARAM_FirstAidKit','ARAM_OceanSoul']);
   assert.equal(await page.locator('[data-action="live-stop"]').count(), 1);
@@ -94,6 +96,11 @@ try {
   if (page && !page.isClosed()) console.error(await page.evaluate(() => ({
     status:document.querySelector('.live-status')?.innerText,
     windowOptions:document.querySelector('#capture-window')?.innerText,
+    counts:window.roundEvents?.reduce((counts,e) => {
+      const key=[e.type,e.roi,e.error].filter(Boolean).join('/');
+      counts[key]=(counts[key] || 0)+1;
+      return counts;
+    }, {}),
     events:window.roundEvents?.slice(-18),
   })));
   throw error;

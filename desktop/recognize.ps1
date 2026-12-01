@@ -50,8 +50,9 @@ public static class HexCaptureNative {
         try { SetThreadDpiAwarenessContext(new IntPtr(-4)); } catch (EntryPointNotFoundException) {}
     }
 
-    public sealed class Bounds { public int x, y, width, height; }
-    public sealed class WindowState {
+    // Windows PowerShell 5.1 requires serializable values in Exception.Data.
+    [Serializable] public sealed class Bounds { public int x, y, width, height; }
+    [Serializable] public sealed class WindowState {
         public string windowId;
         public bool valid, foreground, minimized, visible;
         public Bounds bounds;
