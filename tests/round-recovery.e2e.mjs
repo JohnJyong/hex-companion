@@ -78,7 +78,7 @@ try {
     return i >= 0 && window.roundEvents.slice(i + 1).some(e => e.type === 'search-reset');
   });
   await writeFile(phaseFile, 'second');
-  await waitForRound(['ARAM_DiveBomber','ARAM_FirstAidKit','ARAM_OceanSoul']);
+  await waitForRound(['ARAM_Homeguard','ARAM_FirstAidKit','ARAM_OceanSoul']);
   assert.equal(await page.locator('[data-action="live-stop"]').count(), 1);
   assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('hex-companion.session.v1')).selected), ['ARAM_Firebrand']);
   await app.evaluate(async ({BrowserWindow}) => {
