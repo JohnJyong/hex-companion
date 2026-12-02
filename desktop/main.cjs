@@ -9,6 +9,8 @@ const { createCardOverlays } = require('./overlays.cjs');
 const { createChampSelect } = require('./champ-select.cjs');
 const { createSelectVision, createChampionBank } = require('./champ-select-vision.cjs');
 const { createSelectOverlays } = require('./champ-select-overlays.cjs');
+const { connectLeague } = require('./league-connection.cjs');
+const { createPlayerLookup } = require('./player-lookup.cjs');
 const { createDataUpdates } = require('./data-updates.cjs');
 
 let window;
@@ -75,6 +77,22 @@ handle('window:compact', () => {
   return compact;
 });
 handle('window:info', () => ({ platform: process.platform, version: app.getVersion(), pinned: window.isAlwaysOnTop() }));
+const leagueDirectoryFile = path.join(app.getPath('userData'), 'league-directory.txt');
+const lookupPlayer = createPlayerLookup(async () => {
+  let directory;
+  try { directory = await fs.readFile(leagueDirectoryFile, 'utf8'); }
+  catch (error) { if (error.code !== 'ENOENT') throw error; }
+  return connectLeague(directory);
+});
+handle('player:lookup', (_event, request) => lookupPlayer(request));
+handle('player:choose-directory', async () => {
+  const result = await dialog.showOpenDialog(window, { title:'选择英雄联盟安装目录或 LeagueClient 文件夹', properties:['openDirectory'] });
+  if (result.canceled || !result.filePaths[0]) return false;
+  const directory = result.filePaths[0];
+  if (process.platform === 'win32' && !/^[A-Z]:\\/i.test(directory)) throw new Error('请选择本机游戏目录');
+  await fs.writeFile(leagueDirectoryFile, directory, 'utf8');
+  return true;
+});
 handle('data:load', () => ({tables:updates.current().tables, iconBase:iconBase(), status:updates.status()}));
 handle('data:check', () => updates.check());
 handle('data:auto', (_event, enabled) => updates.setAutomatic(enabled));

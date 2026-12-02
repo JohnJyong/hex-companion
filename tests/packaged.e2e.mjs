@@ -19,6 +19,8 @@ const version = JSON.parse(await readFile(join(root, 'package.json'), 'utf8')).v
 assert.equal(packagedJson('package.json').version, version, 'rebuild the Windows package after source changes');
 for (const file of ['desktop/main.cjs', 'desktop/preload.cjs', 'desktop/capture.cjs', 'desktop/champ-select.cjs', 'desktop/champ-select-vision.cjs', 'desktop/champ-select-overlays.cjs', 'app/app.mjs', 'app/champ-select.html', 'app/champ-select.js', 'app/champ-select.css', 'desktop/live-runtime.cjs', 'desktop/discovery-scan.cjs', 'app/core/live-controller.mjs', 'app/views.mjs', 'desktop/overlays.cjs', 'app/overlay.html', 'app/overlay.js', 'app/overlay.css', 'app/overlay-theme.css',
   'app/build-overlay.html', 'app/build-overlay.js', 'app/build-overlay.css', 'app/core/engine.mjs', 'app/core/augment-rules.mjs', 'app/core/live-game.mjs', 'app/core/augment-stats.mjs', 'app/core/item-stats.mjs', 'app/core/guides.mjs', 'app/guide-views.mjs',
+  'desktop/league-connection.cjs', 'desktop/player-identity.cjs', 'desktop/player-history.cjs', 'desktop/player-lookup.cjs',
+  'desktop/riotgames.pem', 'app/player-lookup.mjs', 'app/player-lookup.css','docs/images/player-history.png',
   'app/data/community-guides.json', 'app/data/editorial-guides.json']) {
   assert.equal(digest(extractFile(archive, file)), digest(await readFile(join(root, file))), `${file} must match the tested source`);
 }
@@ -39,7 +41,7 @@ for (const name of ['champion-stats', 'augment-stats', 'item-stats']) {
 assert.equal(digest(await readFile(join(unpacked, 'desktop/recognize.ps1'))), digest(await readFile(join(root, 'desktop/recognize.ps1'))));
 await access(join(unpacked, 'desktop/ocr-worker.cjs'));
 const guide = await readFile(resolve(root, 'release/HexCompanion-win32-x64/使用说明.txt'), 'utf8');
-for (const expected of [version, '备选席', '选人提示', 'Ctrl+Alt+H', 'F8', '三个穿透标签', '右上角', '联动理由', '游戏在前台', '每 6 小时检查']) assert.ok(guide.includes(expected), `usage guide includes ${expected}`);
+for (const expected of [version, '跨区战绩', '备选席', '选人提示', 'Ctrl+Alt+H', 'F8', '三个穿透标签', '右上角', '联动理由', '游戏在前台', '每 6 小时检查']) assert.ok(guide.includes(expected), `usage guide includes ${expected}`);
 await access(join(unpacked, 'node_modules/tesseract.js/src/worker-script/node/index.js'));
 for (const model of packagedJson('app/data/ocr/manifest.json').files) {
   const bytes = await readFile(join(unpacked, 'app/data/ocr', model.file));

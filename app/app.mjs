@@ -7,6 +7,7 @@ import { createLiveController } from './core/live-controller.mjs';
 import { heroStat, renderStats, statsRows, renderLive, liveBanner } from './views.mjs';
 import { championStats, formatWinRate } from './core/champion-stats.mjs';
 import { lookupAugmentStats, formatDeltaPP } from './core/augment-stats.mjs';
+import { createPlayerLookup } from './player-lookup.mjs';
 
 import { indexGuides } from './core/guides.mjs';
 import { renderGuides, guideResults, contextualGuides } from './guide-views.mjs';
@@ -59,6 +60,7 @@ let captureWindows = [], captureWindowId = '', captureLoading = false, captureEr
 const captureOptions = { overlay: true, syncItems: true, roi: { x: 0, y: 0, width: 1, height: 1 } };
 let liveRenderKey = '';
 let pinned = false, compact = false, desktopInfo = null, atlasQuery = '', atlasTier = 'all', toastTimer;
+const playerLookup = createPlayerLookup({ desktop: window.desktop, getCatalog: () => db, esc, img, icon, toast });
 
 function toast(message) {
   $('#toast').textContent = message;
@@ -91,7 +93,7 @@ function render() {
   const c = db.championMap.get(state.championId);
   document.body.classList.toggle('compact', compact);
   $('#app').innerHTML = `
-    <div class="titlebar"><div class="window-name">HEX COMPANION</div><div class="window-status"><i class="status-dot"></i>本地运行 <span>·</span> v${esc(desktopInfo?.version || '0.7.1')}</div></div>
+    <div class="titlebar"><div class="window-name">HEX COMPANION</div><div class="window-status"><i class="status-dot"></i>本地运行 <span>·</span> v${esc(desktopInfo?.version || '0.8.0')}</div></div>
     <aside class="sidebar">
       <div class="brand"><div class="brand-symbol">${icon('hex', 35)}</div><div class="brand-text"><strong>海克斯参谋</strong><small>HEX COMPANION</small></div></div>
       <div class="nav-caption">你的对局工作台</div>
@@ -99,6 +101,7 @@ function render() {
       <button class="nav-item ${page === 'live' ? 'active' : ''}" data-action="page" data-page="live">${icon('bolt')}<span>实时识别</span><span class="count">LIVE</span></button>
       <button class="nav-item" data-action="show-builds" title="推荐出装" aria-label="推荐出装">${icon('sword')}<span>推荐出装</span></button>
       <button class="nav-item ${page === 'stats' ? 'active' : ''}" data-action="page" data-page="stats">${icon('chart')}<span>英雄胜率</span></button>
+      <button class="nav-item ${page === 'player-lookup' ? 'active' : ''}" data-action="page" data-page="player-lookup" title="跨区战绩" aria-label="跨区战绩">${icon('search')}<span>跨区战绩</span></button>
       <button class="nav-item ${page === 'atlas' ? 'active' : ''}" data-action="page" data-page="atlas">${icon('layers')}<span>海克斯图鉴</span><span class="count">${db.augments.length}</span></button>
       <button class="nav-item ${page === 'guides' ? 'active' : ''}" data-action="page" data-page="guides">${icon('database')}<span>攻略库</span></button>
       <button class="nav-item ${page === 'history' ? 'active' : ''}" data-action="page" data-page="history">${icon('clock')}<span>本局记录</span></button>
@@ -107,8 +110,8 @@ function render() {
       <div class="sidebar-bottom"><div class="local-card"><div class="live"><i class="status-dot"></i>离线数据库已就绪</div><p>版本 ${db.meta.patch}<br>${db.champions.length} 位英雄 · ${db.augments.length} 个海克斯<br>Windows 本地识别 · 无需登录</p></div><div class="sidebar-foot">独立社区工具 / 非官方</div></div>
     </aside>
     <main class="workspace">
-      ${page === 'desk' ? renderDesk(c) : page === 'guides' ? renderGuides(guideIndex, db, state, guideFilters) : page === 'atlas' ? renderAtlas() : page === 'stats' ? renderStats(db, statsData, statsQuery, statsRole, statsSort) : page === 'live' ? `<div id="live-content">${liveView()}</div>` : page === 'settings' ? renderSettings() : renderHistory()}
-      <footer class="footnote"><span>适配分是机制规则评分，不是胜率。数值与开放情况以游戏内为准。</span><button class="text-btn" data-action="page" data-page="settings">数据 ${db.meta.asOf} ${icon('arrowup', 11)}</button></footer>
+      ${page === 'desk' ? renderDesk(c) : page === 'player-lookup' ? playerLookup.view() : page === 'guides' ? renderGuides(guideIndex, db, state, guideFilters) : page === 'atlas' ? renderAtlas() : page === 'stats' ? renderStats(db, statsData, statsQuery, statsRole, statsSort) : page === 'live' ? `<div id="live-content">${liveView()}</div>` : page === 'settings' ? renderSettings() : renderHistory()}
+      ${page === 'player-lookup' ? '' : `<footer class="footnote"><span>适配分是机制规则评分，不是胜率。数值与开放情况以游戏内为准。</span><button class="text-btn" data-action="page" data-page="settings">数据 ${db.meta.asOf} ${icon('arrowup', 11)}</button></footer>`}
     </main>`;
 }
 
@@ -368,7 +371,8 @@ document.addEventListener('click', async event => {
   if (!target || target.disabled) return;
   const { action, id, value } = target.dataset;
   try {
-    if (action.startsWith('live-')) { await handleLiveAction(action); }
+    if (action.startsWith('lookup-')) await playerLookup.handleAction(action);
+    else if (action.startsWith('live-')) { await handleLiveAction(action); }
     else if (action === 'check-data') updateDataStatus(await window.desktop.checkDataUpdates());
     else if (action === 'apply-data' && await window.desktop.applyDataUpdate()) {
       sessionStorage.setItem('return-to-data-settings', '1');
@@ -448,7 +452,13 @@ document.addEventListener('click', async event => {
     else if (action === 'external') { if (window.desktop) await window.desktop.openLink(target.dataset.url); else window.open(target.dataset.url, '_blank', 'noopener,noreferrer'); }
   } catch (error) { toast(error.message || '操作失败，请重试'); }
 });
+document.addEventListener('submit', event => {
+  if (event.target.id !== 'lookup-form') return;
+  event.preventDefault();
+  playerLookup.submit();
+});
 document.addEventListener('input', event => {
+  if (event.target.id === 'lookup-id') playerLookup.editId(event.target);
   if (event.target.id === 'modal-search') { modalState.query = event.target.value; refreshModalResults(); }
   if (event.target.id === 'stats-search') { statsQuery = event.target.value; $('#stats-results').innerHTML = statsRows(db,statsData,statsQuery,statsRole,statsSort); }
   if (event.target.id === 'guide-search') {

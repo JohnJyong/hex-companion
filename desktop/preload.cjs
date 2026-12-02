@@ -1,5 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('desktop', Object.freeze({
+  lookupPlayer: request => ipcRenderer.invoke('player:lookup', request),
+  chooseLeagueDirectory: () => ipcRenderer.invoke('player:choose-directory'),
   loadData: () => ipcRenderer.invoke('data:load'),
   checkDataUpdates: () => ipcRenderer.invoke('data:check'),
   setAutomaticDataUpdates: enabled => ipcRenderer.invoke('data:auto', enabled),

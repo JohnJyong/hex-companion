@@ -4,6 +4,12 @@ The original Hex Companion code is distributed under the [MIT License](https://g
 The Windows distribution includes it as `LICENSE-HexCompanion.txt` alongside Electron's own license.
 The terms below apply to the separately sourced data, artwork, software and OCR model.
 
+## League client certificate
+
+The desktop app verifies the local League client's HTTPS certificate using the
+[root certificate published by Riot Games](https://static.developer.riotgames.com/docs/lol/riotgames.pem)
+in `desktop/riotgames.pem`.
+
 ## Community guide indexes — arammayhem.com, CC BY 4.0
 
 `app/data/community-guides.json` adapts structural records from the public
