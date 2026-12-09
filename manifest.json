@@ -1,12 +1,12 @@
 {
   "schema": 1,
-  "revision": 5,
+  "revision": 6,
   "patch": "26.23",
-  "statsAsOf": "2026-12-01T18:00:00+08:00",
+  "statsAsOf": "2026-12-08T08:00:00+08:00",
   "bundles": {
     "tables": {
-      "bytes": 729309,
-      "sha256": "bf44a7deaf217dbf51fbcab4a3f76cd7dd40f0e4984443c0e069f6434f893267"
+      "bytes": 750026,
+      "sha256": "c198e017d8730ce6d74ce6ec707d575734c639de77f19d2c009545251ef9fbd5"
     },
     "icons": {
       "bytes": 6135618,
