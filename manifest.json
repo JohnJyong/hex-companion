@@ -1,16 +1,16 @@
 {
   "schema": 1,
-  "revision": 6,
-  "patch": "26.23",
-  "statsAsOf": "2026-12-08T08:00:00+08:00",
+  "revision": 7,
+  "patch": "26.24",
+  "statsAsOf": "2026-12-11T09:00:00+08:00",
   "bundles": {
     "tables": {
-      "bytes": 750026,
-      "sha256": "c198e017d8730ce6d74ce6ec707d575734c639de77f19d2c009545251ef9fbd5"
+      "bytes": 710972,
+      "sha256": "05234a11540107f9ea216bfca43b4bcab760034994582744a0627eda548382cf"
     },
     "icons": {
-      "bytes": 6135618,
-      "sha256": "b3815bb9b62cb57baf023bf7208b490a62d8a76f3b7bfbcc7677d0c7428aa0fd"
+      "bytes": 5894218,
+      "sha256": "8124206a3efe02b4035309a5fa6a98fb51726e8649659dc42866f3bde6066869"
     }
   }
 }
